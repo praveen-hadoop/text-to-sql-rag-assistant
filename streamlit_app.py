@@ -1,6 +1,6 @@
 """Streamlit UI: ask a database a question in plain English.
 
-    streamlit run app.py
+    streamlit run streamlit_app.py
 """
 from __future__ import annotations
 

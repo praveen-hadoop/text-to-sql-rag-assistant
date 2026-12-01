@@ -1,4 +1,5 @@
-streamlit>=1.36
+# Core pipeline + web app (this is what the hosted demo installs)
+fastapi>=0.115
 pandas>=2.1
 sqlalchemy>=2.0
 sqlglot>=25.0
@@ -6,8 +7,3 @@ rank-bm25>=0.2.2
 python-dotenv>=1.0
 langchain-core>=0.3
 langchain-openai>=0.2
-langchain-google-genai>=2.0
-# SQL Server support (optional): also install the Microsoft ODBC Driver 18
-pyodbc>=5.0
-# dev
-pytest>=8.0

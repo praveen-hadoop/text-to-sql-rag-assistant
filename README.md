@@ -31,12 +31,25 @@ Works with **Microsoft SQL Server** (e.g. AdventureWorksLT) or any SQLAlchemy da
 git clone https://github.com/praveen-hadoop/text-to-sql-rag-assistant.git
 cd text-to-sql-rag-assistant
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt   # requirements.txt alone = the lean web app
 
 python scripts/make_demo_db.py        # builds data/demo.db (already included)
 cp .env.example .env                   # add OPENAI_API_KEY (or set LLM_PROVIDER=gemini + GOOGLE_API_KEY)
-streamlit run app.py
+streamlit run streamlit_app.py        # Streamlit UI
+uvicorn main:app --reload             # or the web app + JSON API at http://localhost:8000
 ```
+
+### Web app and API (`main.py`)
+
+A FastAPI app serves a single-page UI and three endpoints, and deploys to Vercel with no extra config:
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /api/ask` `{"question": "..."}` | full pipeline: context, SQL, rows, explanation, attempts |
+| `POST /api/guard` `{"sql": "..."}` | run any SQL through the safety guard; executes only if it passes |
+| `GET /api/info` | dialect, tables, glossary terms, example questions |
+
+Without `OPENAI_API_KEY` it runs in **demo mode**: questions are matched to the 12 reviewed examples in `evals/questions.jsonl` instead of calling a model, while retrieval, the guard and execution stay real. Set `OPENAI_API_KEY` (and optionally `OPENAI_BASE_URL` for any OpenAI-compatible endpoint) to answer any question. The bundled SQLite file is opened read-only (`mode=ro`), so the public demo cannot be modified even in theory.
 
 Try: *"Revenue by top-level product category"*, *"Which 5 products generated the most revenue?"*, *"What is the gross margin percentage on all shipped sales?"*
 
@@ -52,7 +65,7 @@ The guard switches to T-SQL automatically (row limits become `TOP n`). Create a 
 ## Tests and evals
 
 ```bash
-pytest -q                               # 25 tests, no API key needed (scripted model)
+pytest -q                               # 29 tests, no API key needed (scripted model)
 python -m evals.run_evals --check-gold  # verify the 12 gold queries run
 python -m evals.run_evals               # real model: prints execution accuracy, writes evals/report.json
 ```
@@ -62,7 +75,8 @@ The tests cover the safety guard (writes, DDL, multiple statements, `EXEC`, `SEL
 ## Project layout
 
 ```
-app.py                    Streamlit UI (answer, table, auto chart, SQL, retrieved context)
+main.py, web/index.html   FastAPI web app + JSON API (demo mode without a key)
+streamlit_app.py          Streamlit UI (answer, table, auto chart, SQL, retrieved context)
 t2sql/
   schema.py               schema cards from the live database
   retriever.py            BM25 over schema cards + glossary, FK-neighbour expansion

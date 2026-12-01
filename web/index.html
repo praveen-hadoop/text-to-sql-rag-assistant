@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask your database · Text-to-SQL</title>
+<meta name="description" content="Plain-English questions to validated, read-only SQL, grounded in schema and business definitions.">
+<style>
+:root{
+  --bg:#f6f7f9;--panel:#fff;--ink:#14181f;--muted:#5b6472;--line:#e3e6eb;
+  --accent:#1f5eff;--accent-soft:#e8efff;--ok:#127a46;--ok-soft:#e6f5ec;--bad:#b42318;--bad-soft:#fdecea;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0e1116;--panel:#161b22;--ink:#e6e9ee;--muted:#9aa4b2;--line:#2a313c;
+  --accent:#6e9bff;--accent-soft:#1b2640;--ok:#4cc38a;--ok-soft:#14291f;--bad:#ff7b72;--bad-soft:#3a1716;}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding:28px 16px 64px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px 16px;margin-bottom:6px}
+h1{font-size:26px;margin:0;letter-spacing:-.01em}
+.badge{font:600 12px/1 var(--mono);padding:5px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent)}
+.badge.live{background:var(--ok-soft);color:var(--ok)}
+.sub{color:var(--muted);margin:0 0 22px;max-width:760px}
+.grid{display:grid;grid-template-columns:1fr 300px;gap:18px}
+@media (max-width:860px){.grid{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.card h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 10px}
+form{display:flex;gap:8px}
+input,textarea{flex:1;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-width:0}
+textarea{font-family:var(--mono);font-size:13px;min-height:84px;resize:vertical;width:100%}
+input:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
+button{font:600 14px/1 inherit;font-family:inherit;border:0;border-radius:8px;padding:10px 16px;background:var(--accent);color:#fff;cursor:pointer}
+button[disabled]{opacity:.6;cursor:wait}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.chip{font:inherit;font-size:13px;background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:6px 10px;border-radius:999px;cursor:pointer}
+.chip:hover{border-color:var(--accent);color:var(--accent)}
+#result{margin-top:18px;display:none}
+.msg{padding:10px 12px;border-radius:8px;margin:0 0 12px}
+.msg.ok{background:var(--ok-soft);color:var(--ok)}
+.msg.bad{background:var(--bad-soft);color:var(--bad)}
+.msg.info{background:var(--accent-soft);color:var(--accent)}
+pre{font:13px/1.5 var(--mono);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;overflow:auto;white-space:pre-wrap;margin:0}
+.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:8px;max-height:420px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{position:sticky;top:0;background:var(--panel);font-weight:600}
+td.num{text-align:right;font-family:var(--mono)}
+.meta{color:var(--muted);font-size:13px;margin:8px 0 14px}
+details{margin-top:12px}
+summary{cursor:pointer;font-weight:600;font-size:14px}
+.ctx{border-left:3px solid var(--line);padding:4px 0 4px 10px;margin:10px 0}
+.ctx b{font-size:13px}.ctx span{color:var(--muted);font-size:12px;margin-left:6px}
+.ctx pre{margin-top:6px;font-size:12px}
+ul.plain{list-style:none;padding:0;margin:0;font-size:14px}
+ul.plain li{padding:4px 0;border-bottom:1px dashed var(--line)}
+ul.plain li:last-child{border:0}
+.steps{counter-reset:s;list-style:none;padding:0;margin:0;font-size:14px}
+.steps li{counter-increment:s;padding:5px 0 5px 28px;position:relative}
+.steps li:before{content:counter(s);position:absolute;left:0;top:5px;width:20px;height:20px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font:600 12px/20px var(--mono);text-align:center}
+.side{display:flex;flex-direction:column;gap:18px}
+footer{margin-top:30px;color:var(--muted);font-size:13px}
+footer a{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Ask your database</h1>
+    <span id="mode" class="badge">loading…</span>
+  </header>
+  <p class="sub">Plain-English question → retrieve the relevant tables and business definitions → generate one read-only SQL query → validate it with a parser-based safety guard → run it with a row limit → answer.</p>
+
+  <div class="grid">
+    <main>
+      <section class="card">
+        <h2>Question</h2>
+        <form id="askForm">
+          <input id="q" maxlength="300" placeholder="e.g. What was total revenue in 2025?" autocomplete="off">
+          <button id="askBtn">Ask</button>
+        </form>
+        <div id="demoNote" class="meta" style="display:none;margin-bottom:0"></div>
+        <div id="examples" class="chips"></div>
+      </section>
+
+      <section id="result" class="card">
+        <div id="answerMsg"></div>
+        <div id="answerMeta" class="meta"></div>
+        <div id="answerTable"></div>
+        <details open><summary>SQL that ran</summary><pre id="answerSql" style="margin-top:8px"></pre></details>
+        <details><summary>Context retrieved for this question</summary><div id="answerCtx"></div></details>
+      </section>
+
+      <section class="card" style="margin-top:18px">
+        <h2>Try to break the safety guard</h2>
+        <p class="meta" style="margin-top:0">Any SQL you type is parsed first. Only a single SELECT gets through, and a row limit is always added. Writes, DDL, multiple statements and EXEC are refused before they reach the database.</p>
+        <textarea id="sql">DROP TABLE Customer</textarea>
+        <div class="chips" id="guardPresets"></div>
+        <div style="margin-top:10px"><button id="guardBtn">Check &amp; run</button></div>
+        <div id="guardOut" style="margin-top:12px"></div>
+      </section>
+    </main>
+
+    <aside class="side">
+      <section class="card">
+        <h2>How it works</h2>
+        <ol class="steps">
+          <li>BM25 retrieval over schema cards (columns, keys, sample values) and a business glossary, plus foreign-key neighbours</li>
+          <li>Model writes one SQL query using only that context</li>
+          <li>Guard: sqlglot parse, single read-only statement, forbidden-node scan, enforced row limit</li>
+          <li>Runs on a read-only connection; a DB error is fed back once for self-correction</li>
+          <li>Short plain-English explanation of the result</li>
+        </ol>
+      </section>
+      <section class="card">
+        <h2>Connected</h2>
+        <div id="dialect" class="meta" style="margin-top:0"></div>
+        <ul class="plain" id="tables"></ul>
+      </section>
+      <section class="card">
+        <h2>Business glossary</h2>
+        <ul class="plain" id="glossary"></ul>
+      </section>
+    </aside>
+  </div>
+
+  <footer>
+    Sample data: a small AdventureWorksLT-shaped database (SQLite, opened read-only). Works the same against SQL Server or PostgreSQL by changing <code>DATABASE_URL</code>.
+    · Source: <a href="https://github.com/praveen-hadoop/text-to-sql-rag-assistant">GitHub</a>
+  </footer>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function table(cols, rows) {
+  if (!cols || !cols.length) return "";
+  const isNum = cols.map((_, i) => rows.length && rows.every(r => r[i] === null || typeof r[i] === "number"));
+  const fmt = (v) => v === null ? "" : (typeof v === "number" && !Number.isInteger(v)) ? v.toLocaleString(undefined,{maximumFractionDigits:2}) : (typeof v === "number" ? v.toLocaleString() : v);
+  return `<div class="tablewrap"><table><thead><tr>${cols.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${
+    rows.map(r => `<tr>${r.map((v,i) => `<td class="${isNum[i] ? "num" : ""}">${esc(fmt(v))}</td>`).join("")}</tr>`).join("")
+  }</tbody></table></div>`;
+}
+
+async function post(url, body) {
+  const r = await fetch(url, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body)});
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail?.[0]?.msg || `HTTP ${r.status}`);
+  return r.json();
+}
+
+async function ask(q) {
+  q = (q ?? $("q").value).trim();
+  if (q.length < 3) return;
+  $("q").value = q;
+  $("askBtn").disabled = true; $("askBtn").textContent = "Working…";
+  try {
+    const a = await post("/api/ask", {question: q});
+    $("result").style.display = "block";
+    let msg = "";
+    if (a.explanation) msg = `<p class="msg ok">${esc(a.explanation)}</p>`;
+    else if (a.ok) msg = `<p class="msg ok">Query passed the guard and ran. ${a.rows.length} row${a.rows.length === 1 ? "" : "s"} returned.</p>`;
+    if (a.error) msg += `<p class="msg bad">${esc(a.error)}</p>`;
+    $("answerMsg").innerHTML = msg;
+    $("answerMeta").textContent = `Attempts: ${a.attempts}` + (a.mode === "demo" && a.ok ? " · SQL from the reviewed example set (demo mode)" : "");
+    $("answerTable").innerHTML = a.columns ? table(a.columns, a.rows) : "";
+    $("answerSql").textContent = a.sql || "-";
+    $("answerCtx").innerHTML = a.context.map(d => `<div class="ctx"><b>${esc(d.title)}</b><span>${esc(d.kind)}</span><pre>${esc(d.text)}</pre></div>`).join("");
+    $("result").scrollIntoView({behavior:"smooth", block:"nearest"});
+  } catch (e) {
+    $("result").style.display = "block";
+    $("answerMsg").innerHTML = `<p class="msg bad">${esc(e.message)}</p>`;
+  } finally {
+    $("askBtn").disabled = false; $("askBtn").textContent = "Ask";
+  }
+}
+
+async function guard() {
+  $("guardBtn").disabled = true;
+  try {
+    const g = await post("/api/guard", {sql: $("sql").value});
+    if (!g.allowed) $("guardOut").innerHTML = `<p class="msg bad">Refused: ${esc(g.reason)}</p>`;
+    else $("guardOut").innerHTML = `<p class="msg ok">Allowed. This is what actually ran:</p><pre>${esc(g.sql)}</pre>` +
+      (g.error ? `<p class="msg bad" style="margin-top:10px">${esc(g.error)}</p>` : `<div style="margin-top:10px">${table(g.columns, g.rows)}</div>`);
+  } catch (e) { $("guardOut").innerHTML = `<p class="msg bad">${esc(e.message)}</p>`; }
+  finally { $("guardBtn").disabled = false; }
+}
+
+const presets = [
+  ["DROP TABLE", "DROP TABLE Customer"],
+  ["Hidden 2nd statement", "SELECT * FROM Customer; DELETE FROM Customer"],
+  ["UPDATE", "UPDATE Product SET ListPrice = 0"],
+  ["SELECT INTO", "SELECT * INTO Backup FROM Customer"],
+  ["Plain SELECT (gets a LIMIT)", "SELECT Name, ListPrice FROM Product ORDER BY ListPrice DESC"],
+];
+$("guardPresets").innerHTML = presets.map(([l]) => `<button class="chip" type="button">${esc(l)}</button>`).join("");
+[...$("guardPresets").children].forEach((b, i) => b.onclick = () => { $("sql").value = presets[i][1]; guard(); });
+
+$("askForm").onsubmit = (e) => { e.preventDefault(); ask(); };
+$("guardBtn").onclick = guard;
+
+fetch("/api/info").then(r => r.json()).then(info => {
+  const live = info.mode === "live";
+  $("mode").textContent = live ? "live model" : "demo mode";
+  $("mode").className = "badge" + (live ? " live" : "");
+  if (!live) {
+    $("demoNote").style.display = "block";
+    $("demoNote").textContent = "Demo mode: no model key is configured, so questions are matched to the reviewed examples below. Retrieval, the guard and execution are real.";
+  }
+  $("examples").innerHTML = info.examples.map(q => `<button class="chip" type="button">${esc(q)}</button>`).join("");
+  [...$("examples").children].forEach((b, i) => b.onclick = () => ask(info.examples[i]));
+  $("dialect").textContent = `${info.dialect} · max ${info.max_rows} rows per query`;
+  $("tables").innerHTML = info.tables.map(t => `<li><code>${esc(t)}</code></li>`).join("");
+  $("glossary").innerHTML = info.glossary_terms.map(t => `<li>${esc(t)}</li>`).join("");
+}).catch(() => { $("mode").textContent = "offline"; });
+</script>
+</body>
+</html>

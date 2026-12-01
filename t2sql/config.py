@@ -21,7 +21,9 @@ class Settings:
     # SQLAlchemy URL. Default: the bundled SQLite sample.
     # SQL Server example:
     #   mssql+pyodbc://user:pass@host/AdventureWorksLT?driver=ODBC+Driver+18+for+SQL+Server&TrustServerCertificate=yes
-    database_url: str = field(default_factory=lambda: os.getenv("DATABASE_URL", f"sqlite:///{DEFAULT_DB}"))
+    # The bundled sample opens read-only (mode=ro), so even a bug cannot change it.
+    database_url: str = field(default_factory=lambda: os.getenv(
+        "DATABASE_URL", f"sqlite:///file:{DEFAULT_DB}?mode=ro&immutable=1&uri=true"))
     # Schema to introspect (e.g. "SalesLT" for AdventureWorksLT on SQL Server). None = default schema.
     db_schema: str | None = field(default_factory=lambda: os.getenv("DB_SCHEMA") or None)
     # LLM provider: "openai" or "gemini"
