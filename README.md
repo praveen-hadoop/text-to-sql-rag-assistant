@@ -12,6 +12,8 @@ question ─► retrieve relevant tables + business definitions (BM25)
          ─► short plain-English answer
 ```
 
+**Live demo:** https://text-to-sql-rag-assistant.vercel.app (demo mode: try the example questions and the safety-guard playground)
+
 Works with **Microsoft SQL Server** (e.g. AdventureWorksLT) or any SQLAlchemy database. Ships with a small SQLite sample that mirrors AdventureWorksLT's `SalesLT` tables, so it runs anywhere in a minute.
 
 ## Why it's built this way
