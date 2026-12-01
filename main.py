@@ -21,7 +21,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from fastapi import FastAPI
-from fastapi.responses import HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel, Field
 
 from t2sql.config import ROOT, get_settings
@@ -143,6 +143,11 @@ class SqlIn(BaseModel):
 @app.get("/", response_class=HTMLResponse)
 def index() -> str:
     return INDEX_HTML.read_text(encoding="utf-8")
+
+
+@app.get("/og.png", include_in_schema=False)
+def og_image():
+    return FileResponse(ROOT / "web" / "og.png", media_type="image/png")
 
 
 @app.get("/api/info")
